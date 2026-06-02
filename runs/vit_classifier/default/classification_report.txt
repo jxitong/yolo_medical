@@ -1,0 +1,14 @@
+                        precision    recall  f1-score   support
+
+    dyed-lifted-polyps     0.6826    0.7600    0.7192       150
+dyed-resection-margins     0.7447    0.7000    0.7216       150
+           esophagitis     0.8969    0.5800    0.7045       150
+          normal-cecum     0.8606    0.9467    0.9016       150
+        normal-pylorus     0.9456    0.9267    0.9360       150
+         normal-z-line     0.6897    0.9333    0.7932       150
+                polyps     0.6645    0.6733    0.6689       150
+    ulcerative-colitis     0.7969    0.6800    0.7338       150
+
+              accuracy                         0.7750      1200
+             macro avg     0.7852    0.7750    0.7724      1200
+          weighted avg     0.7852    0.7750    0.7724      1200

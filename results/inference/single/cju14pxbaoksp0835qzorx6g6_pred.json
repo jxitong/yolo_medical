@@ -1,0 +1,20 @@
+{
+  "image_path": "data\\processed\\images\\test\\cju14pxbaoksp0835qzorx6g6.jpg",
+  "width": 622,
+  "height": 530,
+  "detections": [
+    {
+      "bbox_xyxy": [
+        142.9293975830078,
+        8.815180778503418,
+        346.9014587402344,
+        163.8575439453125
+      ],
+      "detector_confidence": 0.7775,
+      "risk_level": "high_risk",
+      "classifier_confidence": 1.0
+    }
+  ],
+  "image_level_risk": "high_risk",
+  "inference_ms": 1578.9
+}

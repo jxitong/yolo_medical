@@ -1,0 +1,11 @@
+image,width,height,num_detections,max_confidence,risk_level_counts,inference_ms,status
+cju14pxbaoksp0835qzorx6g6.jpg,622,530,1,0.7775,high_risk=1,1669.1,ok
+cju15jr8jz8sb0855ukmkswkz.jpg,594,528,1,0.6129,high_risk=1,66.71,ok
+cju15l5ubz9yh0855b3ivdpse.jpg,626,547,1,0.466,high_risk=1,59.25,ok
+cju15wdt3zla10801odjiw7sy.jpg,622,529,1,0.5423,high_risk=1,243.07,ok
+cju175facms5f0993a5tjikvt.jpg,621,528,1,0.6467,high_risk=1,71.5,ok
+cju17z0qongpa0993de4boim4.jpg,622,529,1,0.8455,high_risk=1,61.85,ok
+cju18849rrsgr0988p90hkygb.jpg,619,528,1,0.8901,high_risk=1,64.54,ok
+cju18kevfrojc0835bn90f1in.jpg,621,528,1,0.3413,high_risk=1,67.26,ok
+cju1b0y2e396p08558ois175d.jpg,626,546,1,0.294,high_risk=1,63.28,ok
+cju1c8ffau5770835g0g343o8.jpg,622,529,1,0.8463,high_risk=1,64.32,ok

@@ -1,0 +1,28 @@
+arch: resnet18
+batch_size: 32
+class_names:
+  0: low_risk
+  1: high_risk
+class_weights:
+  high_risk: 0.5
+  low_risk: 374.5
+data_root: E:\homework\data\classification
+device: cuda
+epochs: 30
+exp_name: default
+img_size: 224
+loss: CrossEntropyLoss
+lr: 0.001
+num_classes: 2
+optimizer: AdamW
+scheduler: CosineAnnealingLR
+seed: 42
+train_class_counts:
+  high_risk: 749
+  low_risk: 0
+train_samples: 749
+val_class_counts:
+  high_risk: 157
+  low_risk: 0
+val_samples: 157
+weight_decay: 0.0001

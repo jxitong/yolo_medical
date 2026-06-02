@@ -1,0 +1,46 @@
+# Data files
+data.zip
+*.zip
+
+# Large data directories
+data/raw/
+data/classification/
+data/classification_v2/
+data/processed/
+
+# Kvasir datasets
+Kvasir-SEG-main/
+kvasir-seg/
+kvasir-sessile/
+
+# Model weights (large files)
+*.pt
+!runs/*/weights/best.pt
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# IDE
+.vscode/
+.idea/
+
+# Trae/Kiro specs
+.trae/
+.kiro/
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Demo video (large)
+demo_video.mp4
+
+# Cache files
+*.cache

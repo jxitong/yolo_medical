@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>胃肠镜黏膜病变实时监测系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>胃肠镜黏膜病变实时监测系统</h1>
+            <p class="subtitle">基于 YOLO + ResNet 的两阶段检测与分类</p>
+        </header>
+
+        <div class="control-panel">
+            <div class="model-selects">
+                <div class="select-group">
+                    <label for="yolo-model">YOLO 检测模型</label>
+                    <select id="yolo-model">
+                        <option value="">加载中...</option>
+                    </select>
+                </div>
+                <div class="select-group">
+                    <label for="classifier-model">分类模型</label>
+                    <select id="classifier-model">
+                        <option value="">不使用分类器</option>
+                    </select>
+                </div>
+            </div>
+            <div class="buttons">
+                <button id="start-btn" class="btn btn-start">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                    开始检测
+                </button>
+                <button id="stop-btn" class="btn btn-stop" disabled>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+                    停止检测
+                </button>
+                <button id="gradcam-btn" class="btn btn-gradcam" disabled>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"></path></svg>
+                    GradCAM: 关
+                </button>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="video-section">
+                <div class="video-container">
+                    <div class="video-wrapper">
+                        <img id="video-stream" src="" alt="实时检测结果">
+                        <div id="video-placeholder" class="video-placeholder">
+                            <svg class="placeholder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M23 7l-7 5 7 5V7z"></path>
+                                <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                            </svg>
+                            <span>点击"开始检测"启动视频实时监测</span>
+                        </div>
+                    </div>
+                    <div class="video-info">
+                        <span id="video-progress-label">视频进度: 0%</span>
+                        <div class="progress-bar">
+                            <div id="progress-fill" class="progress-fill"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <aside class="stats-section">
+                <h2>实时检测统计</h2>
+                <div class="stats-grid">
+                    <div class="stat-card fps-card">
+                        <div class="stat-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                        </div>
+                        <div class="stat-content">
+                            <div class="stat-label">处理速度</div>
+                            <div class="stat-value"><span id="fps">0.0</span> FPS</div>
+                        </div>
+                    </div>
+                    <div class="stat-card frames-card">
+                        <div class="stat-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line></svg>
+                        </div>
+                        <div class="stat-content">
+                            <div class="stat-label">已处理帧</div>
+                            <div class="stat-value"><span id="total-frames">0</span> 帧</div>
+                        </div>
+                    </div>
+                    <div class="stat-card detections-card">
+                        <div class="stat-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </div>
+                        <div class="stat-content">
+                            <div class="stat-label">总检测数</div>
+                            <div class="stat-value"><span id="total-detections">0</span> 个</div>
+                        </div>
+                    </div>
+                    <div class="stat-card lesion-card">
+                        <div class="stat-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                        </div>
+                        <div class="stat-content">
+                            <div class="stat-label">病变检出</div>
+                            <div class="stat-value lesion"><span id="lesion-count">0</span> 个</div>
+                        </div>
+                    </div>
+                    <div class="stat-card normal-card">
+                        <div class="stat-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                        </div>
+                        <div class="stat-content">
+                            <div class="stat-label">正常识别</div>
+                            <div class="stat-value normal"><span id="normal-count">0</span> 个</div>
+                        </div>
+                    </div>
+                    <div class="stat-card confidence-card">
+                        <div class="stat-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                        </div>
+                        <div class="stat-content">
+                            <div class="stat-label">平均置信度</div>
+                            <div class="stat-value"><span id="avg-confidence">0.000</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="model-info">
+                    <h3>当前模型配置</h3>
+                    <div class="model-tags">
+                        <span class="model-tag yolo-tag">
+                            <strong>YOLO:</strong> <span id="current-yolo">-</span>
+                        </span>
+                        <span class="model-tag classifier-tag">
+                            <strong>分类器:</strong> <span id="current-classifier">未启用</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="legend">
+                    <h3>检测框颜色说明</h3>
+                    <div class="legend-items">
+                        <div class="legend-item">
+                            <span class="legend-color lesion-color"></span>
+                            <span>病变 (红色)</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color normal-color"></span>
+                            <span>正常 (绿色)</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color unknown-color"></span>
+                            <span>待分类 (橙色)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="class-records">
+                    <h3>病变类型识别记录</h3>
+                    <div class="class-records-container">
+                        <table class="class-records-table">
+                            <thead>
+                                <tr>
+                                    <th>病变类型</th>
+                                    <th>检测次数</th>
+                                    <th>平均置信度</th>
+                                    <th>风险等级</th>
+                                </tr>
+                            </thead>
+                            <tbody id="class-records-body">
+                                <tr class="empty-row">
+                                    <td colspan="4">暂无数据，请启用分类器并开始检测</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <footer class="footer">
+            <p>基于 YOLOv8 + ResNet34 的胃肠镜黏膜病变识别系统 | Kvasir-SEG + Kvasir-v2 数据集</p>
+        </footer>
+    </div>
+
+    <script>
+        let isRunning = false;
+        let statsInterval = null;
+
+        const startBtn = document.getElementById('start-btn');
+        const stopBtn = document.getElementById('stop-btn');
+        const videoStream = document.getElementById('video-stream');
+        const videoPlaceholder = document.getElementById('video-placeholder');
+        const yoloSelect = document.getElementById('yolo-model');
+        const classifierSelect = document.getElementById('classifier-model');
+        const progressFill = document.getElementById('progress-fill');
+        const videoProgressLabel = document.getElementById('video-progress-label');
+        const gradcamBtn = document.getElementById('gradcam-btn');
+        let gradcamEnabled = false;
+
+        async function fetchModels() {
+            try {
+                const response = await fetch('/get_models');
+                const data = await response.json();
+
+                yoloSelect.innerHTML = '';
+                if (data.yolo_models.length === 0) {
+                    const option = document.createElement('option');
+                    option.value = '';
+                    option.textContent = '无可用模型';
+                    yoloSelect.appendChild(option);
+                } else {
+                    data.yolo_models.forEach(model => {
+                        const option = document.createElement('option');
+                        option.value = model;
+                        option.textContent = model;
+                        if (model === data.current_yolo || model.includes(data.current_yolo)) {
+                            option.selected = true;
+                        }
+                        yoloSelect.appendChild(option);
+                    });
+                }
+
+                classifierSelect.innerHTML = '<option value="">不使用分类器</option>';
+                data.classifier_models.forEach(model => {
+                    const option = document.createElement('option');
+                    option.value = model;
+                    option.textContent = model;
+                    if (model === data.current_classifier) {
+                        option.selected = true;
+                    }
+                    classifierSelect.appendChild(option);
+                });
+
+                document.getElementById('current-yolo').textContent = data.current_yolo || '-';
+                document.getElementById('current-classifier').textContent = data.current_classifier || '未启用';
+            } catch (error) {
+                console.error('Failed to fetch models:', error);
+            }
+        }
+
+        async function startDetection() {
+            try {
+                startBtn.disabled = true;
+                startBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg> 启动中...';
+
+                const response = await fetch('/start', { method: 'POST' });
+                const data = await response.json();
+
+                if (data.success) {
+                    isRunning = true;
+                    startBtn.disabled = true;
+                    startBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg> 检测中';
+                    stopBtn.disabled = false;
+                    videoStream.src = '/video_feed';
+                    videoPlaceholder.style.display = 'none';
+                    startStatsPolling();
+                } else {
+                    startBtn.disabled = false;
+                    startBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> 开始检测';
+                    alert('启动失败: ' + (data.error || '未知错误'));
+                }
+            } catch (error) {
+                console.error('Failed to start detection:', error);
+                startBtn.disabled = false;
+                startBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> 开始检测';
+                alert('启动失败，请检查服务器连接');
+            }
+        }
+
+        async function stopDetection() {
+            try {
+                const response = await fetch('/stop', { method: 'POST' });
+                const data = await response.json();
+
+                if (data.success) {
+                    isRunning = false;
+                    startBtn.disabled = false;
+                    startBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> 开始检测';
+                    stopBtn.disabled = true;
+                    videoStream.src = '';
+                    videoPlaceholder.style.display = 'flex';
+                    stopStatsPolling();
+                    progressFill.style.width = '0%';
+                    videoProgressLabel.textContent = '视频进度: 0%';
+                }
+            } catch (error) {
+                console.error('Failed to stop detection:', error);
+            }
+        }
+
+        async function updateStats() {
+            try {
+                const response = await fetch('/get_stats');
+                const data = await response.json();
+
+                document.getElementById('fps').textContent = data.fps.toFixed(1);
+                document.getElementById('total-frames').textContent = data.total_frames;
+                document.getElementById('total-detections').textContent = data.total_detections;
+                document.getElementById('lesion-count').textContent = data.lesion_count;
+                document.getElementById('normal-count').textContent = data.normal_count;
+                document.getElementById('avg-confidence').textContent = data.avg_confidence.toFixed(3);
+
+                if (data.video_progress !== undefined) {
+                    progressFill.style.width = data.video_progress + '%';
+                    videoProgressLabel.textContent = '视频进度: ' + data.video_progress.toFixed(1) + '%';
+                }
+
+                document.getElementById('current-yolo').textContent = data.current_yolo_model || '-';
+                document.getElementById('current-classifier').textContent = data.current_classifier_model || '未启用';
+
+                gradcamEnabled = data.gradcam_enabled || false;
+                updateGradcamButton();
+
+                updateClassRecords(data.class_counts, data.class_avg_confidences);
+
+                if (!data.running && isRunning) {
+                    isRunning = false;
+                    startBtn.disabled = false;
+                    startBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> 开始检测';
+                    stopBtn.disabled = true;
+                    videoStream.src = '';
+                    videoPlaceholder.style.display = 'flex';
+                    stopStatsPolling();
+                }
+            } catch (error) {
+                console.error('Failed to fetch stats:', error);
+            }
+        }
+
+        const LESION_CLASSES = ['dyed-lifted-polyps', 'dyed-resection-margins', 'esophagitis', 'polyps', 'ulcerative-colitis'];
+        const NORMAL_CLASSES = ['normal-cecum', 'normal-pylorus', 'normal-z-line'];
+        const CLASS_DISPLAY_NAMES = {
+            'dyed-lifted-polyps': '染色抬举息肉',
+            'dyed-resection-margins': '染色切除边缘',
+            'esophagitis': '食管炎',
+            'normal-cecum': '正常盲肠',
+            'normal-pylorus': '正常幽门',
+            'normal-z-line': '正常齿状线',
+            'polyps': '息肉',
+            'ulcerative-colitis': '溃疡性结肠炎'
+        };
+
+        function updateClassRecords(classCounts, classAvgConfidences) {
+            const tbody = document.getElementById('class-records-body');
+            
+            if (!classCounts || Object.keys(classCounts).length === 0) {
+                tbody.innerHTML = '<tr class="empty-row"><td colspan="4">暂无数据，请启用分类器并开始检测</td></tr>';
+                return;
+            }
+
+            let html = '';
+            const sortedClasses = Object.entries(classCounts).sort((a, b) => b[1] - a[1]);
+
+            for (const [className, count] of sortedClasses) {
+                const avgConf = classAvgConfidences[className] || '-';
+                const displayName = CLASS_DISPLAY_NAMES[className] || className;
+                const isLesion = LESION_CLASSES.includes(className);
+                const riskLevel = isLesion ? '病变' : '正常';
+                const riskClass = isLesion ? 'risk-lesion' : 'risk-normal';
+
+                html += `<tr class="${riskClass}">
+                    <td>${displayName}</td>
+                    <td><strong>${count}</strong></td>
+                    <td>${avgConf}</td>
+                    <td><span class="risk-badge ${riskClass}">${riskLevel}</span></td>
+                </tr>`;
+            }
+
+            tbody.innerHTML = html;
+        }
+
+        function startStatsPolling() {
+            updateStats();
+            statsInterval = setInterval(updateStats, 500);
+        }
+
+        function stopStatsPolling() {
+            if (statsInterval) {
+                clearInterval(statsInterval);
+                statsInterval = null;
+            }
+        }
+
+        function updateGradcamButton() {
+            const classifierModel = classifierSelect.value;
+            if (classifierModel && classifierModel !== '') {
+                gradcamBtn.disabled = false;
+            } else {
+                gradcamBtn.disabled = true;
+            }
+
+            if (gradcamEnabled) {
+                gradcamBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"></path></svg> GradCAM: 开';
+                gradcamBtn.classList.add('active');
+            } else {
+                gradcamBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"></path></svg> GradCAM: 关';
+                gradcamBtn.classList.remove('active');
+            }
+        }
+
+        async function toggleGradcam() {
+            if (gradcamBtn.disabled) {
+                return;
+            }
+
+            const newEnabled = !gradcamEnabled;
+
+            try {
+                const response = await fetch('/toggle_gradcam', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enabled: newEnabled })
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    gradcamEnabled = data.gradcam_enabled;
+                    updateGradcamButton();
+                } else {
+                    alert('GradCAM 切换失败: ' + (data.error || '未知错误'));
+                }
+            } catch (error) {
+                console.error('Failed to toggle GradCAM:', error);
+                alert('GradCAM 切换失败');
+            }
+        }
+
+        async function changeModel() {
+            const yoloModel = yoloSelect.value;
+            const classifierModel = classifierSelect.value;
+
+            if (!yoloModel) {
+                return;
+            }
+
+            const wasRunning = isRunning;
+            if (isRunning) {
+                await stopDetection();
+            }
+
+            try {
+                startBtn.disabled = true;
+                startBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg> 切换模型...';
+
+                const response = await fetch('/set_model', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        yolo_model: yoloModel,
+                        classifier_model: classifierModel || null
+                    })
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    await fetchModels();
+                    startBtn.disabled = false;
+                    startBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> 开始检测';
+                    if (wasRunning) {
+                        await startDetection();
+                    }
+                } else {
+                    startBtn.disabled = false;
+                    startBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> 开始检测';
+                    alert('模型切换失败: ' + (data.error || '未知错误'));
+                }
+            } catch (error) {
+                console.error('Failed to change model:', error);
+                startBtn.disabled = false;
+                startBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> 开始检测';
+                alert('模型切换失败');
+            }
+        }
+
+        startBtn.addEventListener('click', startDetection);
+        stopBtn.addEventListener('click', stopDetection);
+        gradcamBtn.addEventListener('click', toggleGradcam);
+        yoloSelect.addEventListener('change', changeModel);
+        classifierSelect.addEventListener('change', () => {
+            changeModel();
+            updateGradcamButton();
+        });
+
+        document.addEventListener('DOMContentLoaded', fetchModels);
+    </script>
+</body>
+</html>
